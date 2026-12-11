@@ -1,4 +1,4 @@
-# AleixFerre.github.io
+# Projects Archive Page
 
 User site for GitHub Pages, at **https://projects.aleixferre.com/**.
 
