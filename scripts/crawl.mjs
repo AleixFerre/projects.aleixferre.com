@@ -12,13 +12,16 @@
  * Env: GITHUB_TOKEN (optional, raises the API rate limit), CHROME_PATH
  * (optional, a local Chrome instead of Playwright's Chromium).
  */
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { chromium } from "playwright";
 
 const OWNER = "AleixFerre";
 /** Repos with Pages that are not projects: this index and the main site. */
-const SKIP = new Set([`${OWNER}.github.io`, "www.aleixferre.com"].map((name) => name.toLowerCase()));
+const SKIP = new Set(
+  [`${OWNER}.github.io`, "projects.aleixferre.com", "www.aleixferre.com"].map((name) => name.toLowerCase()),
+);
 const DATA = "src/data/projects.json";
 const THUMBS = "public/thumbs";
 const CONCURRENCY = 4;
@@ -116,14 +119,16 @@ async function visit(context, repo) {
     const meta = await page
       .$eval('meta[name="description"], meta[property="og:description"]', (el) => el.getAttribute("content") ?? "")
       .catch(() => "");
-    let thumb = `thumbs/${repo.name.toLowerCase()}.jpg`;
+    let thumb;
     try {
       const override = await findOverride(repo.name);
       if (override) await page.setContent(framedOverride(override), { waitUntil: "load" });
-      await page.screenshot({ path: `public/${thumb}`, type: "jpeg", quality: 72 });
+      const file = `thumbs/${repo.name.toLowerCase()}.jpg`;
+      const image = await page.screenshot({ path: `public/${file}`, type: "jpeg", quality: 72 });
+      // A new URL whenever the image changes, so browsers don't keep showing a cached old one.
+      thumb = `${file}?v=${createHash("sha256").update(image).digest("hex").slice(0, 10)}`;
     } catch (error) {
       console.log(`no screenshot for ${repo.name}: ${error.message}`);
-      thumb = undefined;
     }
     console.log(`ok   ${repo.name} → ${url}`);
     return {
