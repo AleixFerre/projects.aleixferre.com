@@ -72,8 +72,10 @@ until the next rebuild, which drops it.
 1. **Token to send the signal.** GitHub → Settings → Developer settings →
    Fine-grained tokens → Generate: repository access *Only select
    repositories* → `projects.aleixferre.com`; permission **Contents: Read and
-   write** (what `repository_dispatch` requires). When it expires, signals
-   fail with 401 (see step 5) until you put a new one in step 2.
+   write** (what `repository_dispatch` requires); expiration **No
+   expiration**, so there is nothing to renew. If it is ever revoked or
+   regenerated, signals fail with 401 (see step 5) until the new value goes
+   in with `bunx wrangler secret put DISPATCH_TOKEN --name projects-index-hook`.
 2. **Worker.** With a Cloudflare account (free plan; the domain doesn't need
    to be on Cloudflare):
 
