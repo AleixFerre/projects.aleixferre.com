@@ -33,7 +33,8 @@ let easycam;
 
 function setup() {
 
-    pixelDensity(1);
+    // No pixelDensity(1): the viewer's frame.js draws at the screen's density,
+    // and at 1 the attractor's lines were blurry on high-density screens.
 
     createCanvas(windowWidth, 600, WEBGL);
 

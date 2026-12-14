@@ -10,6 +10,7 @@
     "browsers": "bunx playwright install chromium-headless-shell",
     "preview": "ASTRO_PREVIEW_BACKGROUND=0 astro preview",
     "check": "astro check",
+    "hook:deploy": "bunx wrangler deploy --config hook/wrangler.toml",
     "sketch": "bun scripts/import-sketch.mjs",
     "sketch-thumbs": "bun scripts/sketch-thumbs.mjs"
   },

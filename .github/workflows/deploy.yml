@@ -1,15 +1,17 @@
 # Rebuilds the projects index (crawl + screenshots + Astro) and publishes it on
-# https://projects.aleixferre.com/. Runs on every push to main, once a day (so
-# new projects and fresh screenshots show up on their own) and by hand. Pull
-# requests only build, to check the change, and never deploy.
+# https://projects.aleixferre.com/. Runs on every push to main, by hand, and
+# when hook/worker.js signals that the set of projects changed (a repo's Pages
+# site went live, a project was renamed, made private, deleted...). Nothing
+# polls: no schedule. Pull requests only build, to check the change, and never
+# deploy.
 name: Build projects index
 
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "23 5 * * *"
+  repository_dispatch:
+    types: [project-changed]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - if: github.event_name == 'repository_dispatch'
+        run: |
+          echo "Signal from hook/worker.js: $REASON $REPO"
+        env:
+          REASON: ${{ github.event.client_payload.reason }}
+          REPO: ${{ github.event.client_payload.repo }}
+
       - uses: actions/checkout@v7
 
       - uses: oven-sh/setup-bun@v2
