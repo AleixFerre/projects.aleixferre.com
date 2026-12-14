@@ -1,0 +1,16 @@
+html,
+body,
+input,
+button {
+    margin: 10px;
+    font-family: "Roboto";
+    font-size: 22px;
+}
+
+canvas {
+    display: block;
+}
+
+h3 {
+    margin-bottom: 0px;
+}

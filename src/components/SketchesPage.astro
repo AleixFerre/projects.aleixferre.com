@@ -1,0 +1,23 @@
+---
+/** The /p5/ page, shared by /p5/ and /p5/<slug>/: the player filling the window. */
+import Layout from "../layouts/Layout.astro";
+import { SKETCHES, type Sketch } from "../lib/sketches";
+import SketchViewer from "./SketchViewer.astro";
+
+interface Props {
+  /** The sketch to start on; /p5/ itself opens the newest. */
+  current?: Sketch;
+}
+
+const current = Astro.props.current ?? SKETCHES[0];
+const title = Astro.props.current ? `${current.title} · p5.js sketches · Aleix Ferré` : "p5.js sketches · Aleix Ferré";
+const description = Astro.props.current
+  ? current.description
+  : "Generative art, simulations and small toys made with p5.js, all playable in the browser.";
+---
+
+<Layout title={title} description={description}>
+  <main>
+    <SketchViewer sketches={SKETCHES} current={current} />
+  </main>
+</Layout>

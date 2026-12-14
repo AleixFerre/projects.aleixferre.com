@@ -1,5 +1,6 @@
 ---
 import ProjectCard from "../components/ProjectCard.astro";
+import SketchesBanner from "../components/SketchesBanner.astro";
 import Toolbar from "../components/Toolbar.astro";
 import Layout from "../layouts/Layout.astro";
 import { loadProjects } from "../lib/projects";
@@ -15,6 +16,8 @@ const built = new Date().toLocaleDateString("en-US", { day: "numeric", month: "l
     <p class="lede">
       Experiments, tools and toys I've built and put online.
     </p>
+
+    <SketchesBanner />
 
     {
       projects.length === 0 ? (

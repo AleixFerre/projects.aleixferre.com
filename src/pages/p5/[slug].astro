@@ -1,0 +1,13 @@
+---
+/** One page per sketch, /p5/<slug>/: the same player, opened on that sketch. */
+import SketchesPage from "../../components/SketchesPage.astro";
+import { SKETCHES, type Sketch } from "../../lib/sketches";
+
+export function getStaticPaths() {
+  return SKETCHES.map((sketch) => ({ params: { slug: sketch.slug }, props: { sketch } }));
+}
+
+const { sketch } = Astro.props as { sketch: Sketch };
+---
+
+<SketchesPage current={sketch} />

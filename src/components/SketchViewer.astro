@@ -1,0 +1,691 @@
+---
+/**
+ * The /p5/ player, laid out as an app that fills the window and never scrolls:
+ * a sidebar (title, search, the list of sketches: the only part that scrolls)
+ * and the current sketch filling the rest, with its details in a bar below.
+ * On a phone the list becomes a strip along the bottom.
+ *
+ * Each sketch has its own static page (/p5/<slug>/); the script below switches
+ * between them without reloading, keeping the URL and the browser's back
+ * button in step.
+ */
+import { monthYear } from "../lib/projects";
+import { sketchFrame, sketchThumb, sketchUrl, sourceLabel, type Sketch } from "../lib/sketches";
+
+interface Props {
+  sketches: Sketch[];
+  current: Sketch;
+}
+
+const { sketches, current } = Astro.props;
+// What the script needs to show any sketch without a request.
+const data = sketches.map((sketch) => ({
+  ...sketch,
+  url: sketchUrl(sketch),
+  frame: sketchFrame(sketch),
+  variants: (sketch.variants ?? []).map((variant) => ({ ...variant, frame: sketchFrame(sketch, variant) })),
+  options: sketch.options ?? [],
+  date: monthYear(sketch.created),
+  sourceLabel: sourceLabel(sketch),
+}));
+---
+
+<div class="app">
+  <aside class="sidebar">
+    <header class="brand">
+      <a class="back" href="/">← All projects</a>
+      <h1>p5.js sketches<span>.</span></h1>
+      <p class="tagline">Generative art, simulations and small toys, all running live.</p>
+    </header>
+
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+        <path d="m10.5 10.5 3.25 3.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+      </svg>
+      <input type="search" placeholder={`Search ${sketches.length} sketches…`} aria-label="Search sketches" autocomplete="off" data-search />
+    </label>
+
+    <nav class="list" aria-label="All sketches">
+      <ul>
+        {
+          sketches.map((sketch) => (
+            <li data-search-text={[sketch.title, sketch.description].join(" ").toLowerCase()}>
+              <a href={sketchUrl(sketch)} data-slug={sketch.slug} aria-current={sketch === current ? "page" : undefined}>
+                <img src={sketchThumb(sketch)} alt="" width="160" height="100" loading="lazy" decoding="async" />
+                <span class="name">{sketch.title}</span>
+                <span class="when">{monthYear(sketch.created)}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="none" data-none hidden>No sketch matches.</p>
+    </nav>
+  </aside>
+
+  <section class="player" aria-label="Sketch player">
+    <div class="stage" data-stage>
+      <iframe src={sketchFrame(current)} title={current.title} allow="fullscreen; clipboard-write" data-frame
+      ></iframe>
+    </div>
+
+    <div class="info">
+      <div class="text">
+        <h2>
+          <span data-title>{current.title}</span>
+          <span class="meta">
+            <span data-date>{monthYear(current.created)}</span>
+            <a href={current.source} data-source>{sourceLabel(current)} ↗</a>
+          </span>
+        </h2>
+        <p class="desc" data-desc>{current.description}</p>
+      </div>
+      <div class="actions">
+        <button type="button" data-step="-1" aria-label="Previous sketch" title="Previous (←)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M10 3 5 8l5 5"></path></svg>
+        </button>
+        <button type="button" data-step="1" aria-label="Next sketch" title="Next (→)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg>
+        </button>
+        <button type="button" data-restart aria-label="Restart" title="Restart (R)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
+            ><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 2v3h-3"></path></svg
+          >
+        </button>
+        <button type="button" data-fullscreen aria-label="Fullscreen" title="Fullscreen (F)">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"
+            ><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"></path></svg
+          >
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script is:inline type="application/json" data-sketches set:html={JSON.stringify(data)} />
+
+<script>
+  type Option =
+    | { type: "toggle"; param: string; label: string }
+    | { type: "palette"; param: string; label: string; palettes: string[][] }
+    | { type: "text"; param: string; label: string; placeholder?: string; last?: boolean };
+
+  /** What /sketches/frame.js offers the page: the side panel's version and option controls. */
+  type FrameApi = {
+    setPanel(panel: {
+      versions?: { items: { id: string; name: string }[]; current: string; pick(id: string): void };
+      options?: { items: Option[]; values: Record<string, string>; change(param: string, value: string): void };
+    }): void;
+  };
+
+  type SketchData = {
+    slug: string;
+    variants: { id: string; name: string; frame: string; query?: string }[];
+    options: Option[];
+    title: string;
+    description: string;
+    source: string;
+    sourceLabel: string;
+    url: string;
+    frame: string;
+    date: string;
+  };
+
+  const sketches: SketchData[] = JSON.parse(document.querySelector("[data-sketches]")!.textContent!);
+  const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const frame = $<HTMLIFrameElement>("[data-frame]");
+  const stage = $("[data-stage]");
+  const search = $<HTMLInputElement>("[data-search]");
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-slug]")];
+  const INDEX_TITLE = "p5.js sketches · Aleix Ferré";
+
+  const fromPath = () => sketches.find((s) => location.pathname.startsWith(s.url));
+  let current = fromPath() ?? sketches[0];
+  /** The chosen version's id, and the options' values ("true"/"false", a palette index, text). */
+  let variant: string | null = null;
+  let values: Record<string, string> = {};
+
+  /** The version and options a URL asks for, among the current sketch's. */
+  function readQuery(sketch: SketchData) {
+    const query = new URLSearchParams(location.search);
+    const asked = query.get("v");
+    variant = sketch.variants.find((v) => v.id === asked)?.id ?? sketch.variants[0]?.id ?? null;
+    values = {};
+    for (const option of sketch.options) {
+      const value = query.get(option.param);
+      if (value) values[option.param] = value;
+    }
+  }
+
+  /** The frame's URL: the version's page with its parameters and the options' values. */
+  function frameUrl() {
+    const chosen = current.variants.find((v) => v.id === variant);
+    const params = new URLSearchParams(chosen?.query ?? "");
+    let raw = "";
+    for (const option of current.options) {
+      const value = values[option.param];
+      if (!value) continue;
+      // Read raw by the sketch, as all that follows "<param>=": unencoded, at the end.
+      if (option.type === "text" && option.last) raw = `${option.param}=${value}`;
+      else params.set(option.param, value);
+    }
+    const query = [params.toString(), raw].filter(Boolean).join("&");
+    return (chosen?.frame ?? current.frame) + (query ? `?${query}` : "");
+  }
+
+  /** The frame for the current sketch, version and options. replace(), not a new src: that would add a step to the history. */
+  function load() {
+    frame.contentWindow?.location.replace(frameUrl());
+  }
+
+  /** The page's own URL keeps the version and options too, so a link opens them; not a step back, though. */
+  function syncQuery() {
+    const url = new URL(location.href);
+    url.search = "";
+    if (variant && variant !== current.variants[0]?.id) url.searchParams.set("v", variant);
+    for (const [param, value] of Object.entries(values)) url.searchParams.set(param, value);
+    history.replaceState(null, "", url);
+  }
+
+  /** Hands the frame's side panel the controls for versions and options, once its page has loaded. */
+  function fillPanel() {
+    const api = (frame.contentWindow as (Window & { p5Frame?: FrameApi }) | null)?.p5Frame;
+    if (!api || (current.variants.length === 0 && current.options.length === 0)) return;
+    api.setPanel({
+      versions: current.variants.length
+        ? { items: current.variants, current: variant ?? "", pick: (id) => showVariant(id) }
+        : undefined,
+      options: current.options.length
+        ? { items: current.options, values, change: (param, value) => setOption(param, value) }
+        : undefined,
+    });
+  }
+
+  function showVariant(id: string) {
+    if (id === variant) return;
+    variant = id;
+    load();
+    syncQuery();
+  }
+
+  function setOption(param: string, value: string) {
+    if ((values[param] ?? "") === value) return;
+    if (value) values[param] = value;
+    else delete values[param];
+    load();
+    syncQuery();
+  }
+
+  /** `fromQuery`: take the version and options from the URL (back and forward), not the defaults. */
+  function show(sketch: SketchData, push: boolean, fromQuery = false) {
+    if (sketch === current && push) return;
+    current = sketch;
+    if (fromQuery) readQuery(sketch);
+    else {
+      variant = sketch.variants[0]?.id ?? null;
+      values = {};
+    }
+    load();
+    frame.title = sketch.title;
+    $("[data-title]").textContent = sketch.title;
+    $("[data-desc]").textContent = sketch.description;
+    $("[data-date]").textContent = sketch.date;
+    const source = $<HTMLAnchorElement>("[data-source]");
+    source.href = sketch.source;
+    source.textContent = `${sketch.sourceLabel} ↗`;
+    for (const link of links) {
+      if (link.dataset.slug === sketch.slug) {
+        link.setAttribute("aria-current", "page");
+        link.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+      } else link.removeAttribute("aria-current");
+    }
+    if (push) history.pushState(null, "", sketch.url);
+    document.title = location.pathname === "/p5/" ? INDEX_TITLE : `${sketch.title} · ${INDEX_TITLE}`;
+  }
+
+  // Previous and next go through the sketches the search leaves in the list.
+  function step(by: number) {
+    const shown = links.filter((link) => !link.parentElement!.hidden).map((link) => link.dataset.slug);
+    const pool = sketches.filter((s) => shown.includes(s.slug));
+    if (pool.length === 0) return;
+    const i = pool.indexOf(current);
+    show(pool[i === -1 ? 0 : (i + by + pool.length) % pool.length], true);
+  }
+
+  const restart = () => frame.contentWindow?.location.reload();
+  const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen());
+
+  for (const link of links) {
+    link.addEventListener("click", (event) => {
+      // Let new-tab and new-window clicks through.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      show(sketches.find((s) => s.slug === link.dataset.slug)!, true);
+    });
+  }
+  addEventListener("popstate", () => show(fromPath() ?? sketches[0], false, true));
+
+  // Keys go to the sketch as soon as it loads, so games play without a click
+  // first; the shortcuts above work again once the page itself has focus.
+  frame.addEventListener("load", () => {
+    fillPanel();
+    if (document.activeElement !== search) frame.contentWindow?.focus();
+  });
+
+  // The page is rendered with the first version and no options; a link may ask for others.
+  readQuery(current);
+  if (frameUrl() !== current.frame) load();
+  else fillPanel();
+
+  search.addEventListener("input", () => {
+    const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const link of links) {
+      const item = link.parentElement!;
+      item.hidden = !words.every((word) => item.dataset.searchText!.includes(word));
+      if (!item.hidden) shown++;
+    }
+    $("[data-none]").hidden = shown > 0;
+  });
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-step]")) {
+    button.addEventListener("click", () => step(Number(button.dataset.step)));
+  }
+  $("[data-restart]").addEventListener("click", restart);
+  $("[data-fullscreen]").addEventListener("click", fullscreen);
+
+  // Shortcuts while the page has focus (once you click a sketch, keys go to it).
+  document.addEventListener("keydown", (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if ((event.target as HTMLElement).closest("input, select, textarea")) {
+      if (event.key === "Escape") search.blur();
+      return;
+    }
+    const actions: Record<string, () => unknown> = {
+      ArrowLeft: () => step(-1),
+      ArrowRight: () => step(1),
+      ArrowUp: () => step(-1),
+      ArrowDown: () => step(1),
+      r: restart,
+      f: fullscreen,
+      "/": () => search.focus(),
+    };
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  });
+</script>
+
+<style>
+  /* The page never scrolls: the app is exactly the window. */
+  :global(html:has(.app)),
+  :global(body:has(.app)) {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 12px;
+    height: 100dvh;
+    padding: 12px;
+  }
+
+  .sidebar,
+  .player {
+    min-height: 0;
+    background: var(--surface-card);
+    border: var(--outline);
+    border-radius: var(--radius-md);
+  }
+
+  /* --- sidebar ---------------------------------------------------------------- */
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .brand {
+    padding: 16px 18px 12px;
+  }
+
+  .back {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color var(--duration);
+  }
+
+  .back:hover {
+    color: var(--accent);
+  }
+
+  h1 {
+    margin: 10px 0 4px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .tagline {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .search {
+    position: relative;
+    margin: 0 12px 10px;
+  }
+
+  .search svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--faint);
+    pointer-events: none;
+  }
+
+  .search input {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 10px 0 32px;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--surface-flat);
+    border: var(--outline);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--duration);
+  }
+
+  .search input::placeholder {
+    color: var(--faint);
+  }
+
+  .search input:hover,
+  .search input:focus {
+    border-color: #a078ff59;
+    outline: none;
+  }
+
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px;
+    border-top: var(--outline);
+  }
+
+  .list ul {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 8px 0 0;
+    list-style: none;
+  }
+
+  .list a {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 12px;
+    padding: 6px;
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    transition: background var(--duration), border-color var(--duration);
+  }
+
+  .list a:hover {
+    background: var(--surface-flat);
+  }
+
+  .list a[aria-current="page"] {
+    background: #a078ff1a;
+    border-color: #a078ff59;
+  }
+
+  .list img {
+    grid-row: span 2;
+    width: 88px;
+    height: 55px;
+    object-fit: cover;
+    background: #0d0d16;
+    border: var(--outline);
+    border-radius: 6px;
+  }
+
+  .name {
+    align-self: end;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .list a[aria-current="page"] .name {
+    color: var(--accent);
+  }
+
+  .when {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--faint);
+  }
+
+  .none {
+    margin: 24px 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--faint);
+  }
+
+  /* --- player ------------------------------------------------------------------ */
+
+  .player {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  .stage {
+    min-height: 0;
+    background: #0d0d16;
+  }
+
+  iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 14px 12px 18px;
+    border-top: var(--outline);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h2 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 17px;
+    line-height: 1.3;
+  }
+
+  .meta {
+    display: inline-flex;
+    gap: 12px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--faint);
+  }
+
+  .meta a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .meta a:hover {
+    text-decoration: underline;
+  }
+
+  .desc {
+    margin: 2px 0 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .actions {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--text);
+    cursor: pointer;
+    background: var(--surface-flat);
+    border: var(--outline);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--duration), color var(--duration);
+  }
+
+  button:hover {
+    color: var(--accent);
+    border-color: #a078ff80;
+  }
+
+  button svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* --- phones: header on top, sketch in the middle, the list as a strip below - */
+
+  @media (max-width: 760px) {
+    .app {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      padding: 8px;
+    }
+
+    .sidebar {
+      display: contents;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 6px 0;
+      order: -1;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .back {
+      order: 1;
+    }
+
+    .tagline,
+    .search {
+      display: none;
+    }
+
+    .list {
+      order: 1;
+      padding: 0;
+      overflow: auto hidden;
+      border-top: 0;
+    }
+
+    .list ul {
+      flex-direction: row;
+      gap: 6px;
+      padding: 0;
+    }
+
+    .list li {
+      flex: none;
+      width: 120px;
+    }
+
+    .list a {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 4px;
+      padding: 4px;
+    }
+
+    .list img {
+      grid-row: auto;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+    }
+
+    .when {
+      display: none;
+    }
+
+    .info {
+      gap: 10px;
+      padding: 10px 10px 10px 14px;
+    }
+
+    .desc {
+      display: none;
+    }
+
+    .actions {
+      gap: 4px;
+    }
+  }
+</style>

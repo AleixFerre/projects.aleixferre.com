@@ -2,7 +2,8 @@
  * Collects the data the Astro site renders: `src/data/projects.json` and one
  * thumbnail per project in `public/thumbs/`. Runs before `astro build`.
  *
- * 1. Lists every repo with GitHub Pages (except this one and the main site).
+ * 1. Lists every repo with GitHub Pages (except this one, the main site and
+ *    the repos of the sketches at /p5/).
  * 2. Opens each site through aleixferre.github.io/<repo>/, which GitHub
  *    redirects to wherever it really lives (projects.aleixferre.com/<repo>/
  *    or the repo's own domain). Sites that don't load are left out.
@@ -16,11 +17,17 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { chromium } from "playwright";
+import { SKETCH_REPOS } from "../src/lib/sketches.ts";
 
 const OWNER = "AleixFerre";
-/** Repos with Pages that are not projects: this index and the main site. */
+/**
+ * Repos with Pages that are not projects of their own: this index, the main
+ * site, and the p5.js sketches now played at /p5/ (src/lib/sketches.ts).
+ */
 const SKIP = new Set(
-  [`${OWNER}.github.io`, "projects.aleixferre.com", "www.aleixferre.com"].map((name) => name.toLowerCase()),
+  [`${OWNER}.github.io`, "projects.aleixferre.com", "www.aleixferre.com", ...SKETCH_REPOS].map((name) =>
+    name.toLowerCase(),
+  ),
 );
 const DATA = "src/data/projects.json";
 const THUMBS = "public/thumbs";
