@@ -1,0 +1,5 @@
+# Cloudflare Worker that relays GitHub App webhooks to this repo's workflow.
+# Deploy: bun run hook:deploy. Setup and secrets: README.md, "Signals instead of polling".
+name = "projects-index-hook"
+main = "worker.js"
+compatibility_date = "2026-11-01"
