@@ -179,3 +179,5 @@ Importing one of these again drops its fix (the script warns), so redo it:
 - `dot-grid`: no `save()` on load (it downloaded an image on every visit).
 - `function-plot`: the asymptote follows the mouse, so the curve is centred
   when the mouse is.
+- `lorenz-attractor`: no `pixelDensity(1)`, which kept its lines blurry on
+  high-density screens (`frame.js` picks the density).
