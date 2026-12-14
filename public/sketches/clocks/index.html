@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Clocks</title>
+    <link rel="shortcut icon" href="assets/icon.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/0.7.2/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/0.7.2/addons/p5.dom.min.js"></script>
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+</head>
+
+<body class="unselectable">
+    <div class="content">
+        <h1>Change the clock properties!</h1>
+        <div class="grid">
+            <div>
+                <label class="switch">
+                    <input type="checkbox" id="smooth">
+                    <span class="slider round"></span>
+                    <p><b> Smooth Clock </b></p>
+                </label>
+            </div>
+            <div>
+                <label class="switch">
+                    <input type="checkbox" id="ampm">
+                    <span class="slider round"></span>
+                    <p><b> 12h Clock </b></p>
+                </label>
+            </div>
+            <div>
+                <label class="switch">
+                    <input type="checkbox" id="image">
+                    <span class="slider round"></span>
+                    <p><b> Image Clock </b></p>
+                </label>
+            </div>
+            <div>
+                <label class="switch">
+                    <input type="checkbox" id="date">
+                    <span class="slider round"></span>
+                    <p><b> Show date </b></p>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div class="content">  
+        <h1>Change the background image!</h1>
+        <h2>Paste the image here!</h2>
+        <div id="grid2">
+            <input type="text" id="link">
+            <span id="carita" class="fa"></span>
+            <span id="caritaTxt"></span>
+        </div>
+    </div>
+
+    <div class="content" id="pallette">
+        <h1>Choose your clock pallette!</h1>
+    </div>   
+    
+    <div class="content">
+        <h1>Choose your clock style!</h1>
+        <div class="vertical-menu">
+            <a href="./Simple/" class="clockBtn">Simple Clock</a>
+            <div class="grid2">
+                <a href="./Starfield/?stars=false" class="clockBtn">Starfield Clock</a>
+                <a href="./Starfield/?stars=true" class="clockBtn">Starfield Glow Clock</a>
+            </div>
+            <a href="./Snow/" class="clockBtn">Snow Clock</a>
+            <div class="grid2">
+                <a href="./Fireworks/?heart=false" class="clockBtn">Fireworks Clock</a>
+                <a href="./Fireworks/?heart=true" class="clockBtn">Heart Fireworks Clock</a>
+            </div>
+        </div>
+    </div>  
+    
+    <script src="sketch.js"></script>
+    
+  <script src="/sketches/frame.js"></script>
+  </body>
+
+</html>

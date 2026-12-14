@@ -1,0 +1,16 @@
+{
+  "increment": 2,
+  "thickness": 30,
+  "spacing": 60,
+  "innerSpace": 60,
+  "enableMidPoint": true,
+  "enableMidPointAlpha": false,
+  "transparency": "88",
+  "pallette": [
+    "#D8CFAF",
+    "#E6B89C",
+    "#ED9390",
+    "#F374AE",
+    "#333333"
+  ]
+}
