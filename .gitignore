@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .astro/
+.wrangler/
 
 # Written by `npm run crawl` on every build.
 src/data/projects.json
